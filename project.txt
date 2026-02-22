@@ -1,0 +1,81 @@
+--1
+CREATE VIEW OverdueBooks AS
+SELECT isbn, account_id, DATE_DIFF(CURDATE(), due_date) AS days_overdue
+FROM Loan
+WHERE due_date < CURDATE();
+
+--2
+CREATE VIEW NumOfExtensions AS
+SELECT account_id, COUNT(*) AS num_extensions
+FROM LoanHistory
+WHERE DATE_DIFF(return_date, checkout_date) > 14
+GROUP BY account_id;
+
+--3
+CREATE TRIGGER UpdateWaitlist
+	AFTER DELETE ON Loan
+	FOR EACH ROW
+	UPDATE Waitlist
+	SET place_in_line = place_in_line - 1
+	WHERE isbn = OLD.isbn AND place_in_line > 0;
+
+--4
+CREATE TRIGGER InsertLoanHistory
+	AFTER DELETE ON Loan
+	FOR EACH ROW
+	INSERT INTO LoanHistory(isbn, account_id, checkout_date, due_date, return_date)
+	VALUES (OLD.isbn, OLD.account_id, OLD.checkout_date, OLD.due_date, OLD.return_date);
+
+--5
+CREATE TABLE LoanHistory(
+isbn VARCHAR(16),
+account_id VARCHAR(16),
+checkout_date DATE,
+due_date DATE,
+return_date DATE,
+PRIMARY KEY (isbn, account_id, checkout_date),
+FOREIGN KEY (isbn) REFERENCES Book(isbn),
+FOREIGN KEY (account_id) REFERENCES User(account_id),
+FOREIGN KEY (checkout_date) REFERENCES Loan(checkout_date)
+);
+
+
+CREATE TABLE Loan(
+isbn VARCHAR(16),
+account_id VARCHAR(16),
+checkout_date DATE,
+due_date DATE,
+PRIMARY KEY (isbn, account_id),
+FOREIGN KEY (isbn) REFERENCES Book(isbn),
+FOREIGN KEY (account_id) REFERENCES User(account_id)
+);
+
+
+CREATE TABLE Waitlist(
+isbn VARCHAR(16),
+account_id VARCHAR(16),
+place_in_line INT(3),
+PRIMARY KEY (isbn, account_id),
+FOREIGN KEY (isbn) REFERENCES Book(isbn),
+FOREIGN KEY (account_id) REFERENCES User(account_id)
+);
+
+--6
+SELECT w.isbn, MIN(l.due_date)
+FROM Loan l
+JOIN Waitlist w ON w.isbn = l.isbn
+GROUP BY W.isbn;
+
+--7
+SELECT b.isbn,
+(SELECT count(*) FROM Loan l WHERE l.isbn = b.isbn) AS current_checkouts,
+(SELECT count(*) FROM LoanHistory lh WHERE lh.isbn = b.isbn) AS previous_checkouts,
+(SELECT count(*) FROM Waitlist w WHERE w.isbn = b.isbn) AS current_waitlists
+FROM Book b;
+
+--8
+SELECT DISTINCT user.*
+FROM User user
+JOIN User user2
+	ON user.address = user2.address 
+	AND user.account_id != user2.account_id;

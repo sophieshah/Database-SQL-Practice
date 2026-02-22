@@ -1,0 +1,55 @@
+--1
+CREATE VIEW TopAgents AS
+SELECT name, years_experience
+FROM TravelAgent
+WHERE years_experience > 10;
+
+--2
+CREATE VIEW ActiveTrips AS
+SELECT id, start_location, end_location, end_date
+FROM Trip
+WHERE end_date > CURRENT_DATE();
+
+--3
+CREATE VIEW PassportHoldersByCountry (country, passport_count) AS
+SELECT country, COUNT(*)
+FROM Passport
+GROUP BY country;
+
+--4
+CREATE VIEW AgentBookings (agent, trip_count) AS
+SELECT agent, COUNT(*)
+FROM Booking
+GROUP BY agent;
+
+--5
+CREATE VIEW UpcomingTripsByTraveler AS
+SELECT traveler.name, trip.id, trip.start_date, trip.end_date
+FROM Trip trip
+JOIN Booking b
+	ON trip.id = b.trip_id
+JOIN Traveler traveler
+	ON b.traveler_ssn = traveler.ssn
+WHERE start_date > CURRENT_DATE();
+
+--6
+SELECT DISTINCT b.agent
+FROM Booking b
+JOIN UpcomingTripsByTraveler upcoming
+	ON b.trip_id = upcoming.id;
+
+--7
+SELECT country, passport_count
+FROM PassportHoldersByCountry
+ORDER BY passport_count DESC;
+
+--8
+SELECT name, COUNT(*)
+FROM UpcomingTripsByTraveler
+ORDER BY COUNT(*) DESC;
+
+--9
+SELECT act.id, b.agent
+FROM ActiveTrips act
+JOIN Booking b
+	ON act.id = b.trip_id;

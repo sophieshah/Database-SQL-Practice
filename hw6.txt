@@ -1,0 +1,155 @@
+--1
+CREATE TABLE Booking(
+agent VARCHAR(50),
+traveler_ssn INT,
+trip_id INT,
+PRIMARY KEY (agent, traveler_ssn, trip_id),
+FOREIGN KEY (agent) REFERENCES TravelAgent(name)
+	ON DELETE CASCADE,
+FOREIGN KEY(traveler_ssn) REFERENCES Traveler(ssn)
+	ON UPDATE CASCADE
+	ON DELETE CASCADE,
+FOREIGN KEY(trip_id) REFERENCES Trip(id)
+);
+
+--2
+CREATE TABLE GoesOn(
+ssn INT,
+id INT,
+PRIMARY KEY (ssn, id),
+FOREIGN KEY (ssn) REFERENCES Traveler(ssn)
+	ON UPDATE CASCADE
+	ON DELETE CASCADE,
+FOREIGN KEY (id) REFERENCES Trip(id)
+);
+
+--3
+CREATE TABLE Leg(
+trip_id INT,
+startLocation VARCHAR(50),
+endLocation VARCHAR(50),
+startDate DATE,
+endDate DATE,
+PRIMARY KEY (trip_id, startLocation, endLocation, startDate, endDate),
+FOREIGN KEY (trip_id) REFERENCES Trip(id),
+CHECK (endDate >= startDate)
+);
+
+--4
+CREATE TABLE Owns(
+ssn INT,
+passport_number INT,
+country VARCHAR(50),
+PRIMARY KEY (passport_number, country),
+FOREIGN KEY (ssn) REFERENCES Traveler(ssn)
+	ON UPDATE CASCADE
+	ON DELETE CASCADE
+);
+
+--5
+CREATE TABLE Passport(
+passport_number INT,
+country VARCHAR(50),
+expirationDate DATE CHECK (expirationDate > '2020-01-01'),
+holderName VARCHAR(50),
+PRIMARY KEY (passport_number, country)
+);
+
+--6
+CREATE TABLE TravelAgent(
+name VARCHAR(50),
+years_experience INT CHECK (years_experience >= 1),
+phone VARCHAR(12),
+PRIMARY KEY (name)
+);
+
+--7
+CREATE TABLE Traveler(
+name VARCHAR(50) NOT NULL,
+ssn INT,
+dob DATE,
+PRIMARY KEY (ssn)
+);
+
+--8
+CREATE TABLE Trip(
+id INT,
+start_location VARCHAR(50),
+end_location VARCHAR(50),
+start_date DATE,
+end_date DATE,
+PRIMARY KEY (id),
+CHECK (end_date >= start_date)
+);
+
+--9
+CREATE TABLE DeletedTravelerLog(
+name VARCHAR(50),
+ssn INT
+);
+
+--10
+CREATE TRIGGER ArchiveTraveler
+	AFTER DELETE ON Traveler
+	FOR EACH ROW
+	INSERT INTO DeletedTravelerLog(name, ssn)
+	VALUES(OLD.name, OLD.ssn);
+--11
+CREATE TABLE TravelerStats(
+ssn INT,
+trip_count INT
+);
+
+--12
+CREATE TRIGGER UpdateTravelerStats
+	AFTER INSERT ON GoesOn
+	FOR EACH ROW
+	INSERT INTO TravelerStats
+	VALUES(NEW.ssn, 
+	(SELECT COUNT(*) FROM GoesOn WHERE ssn = NEW.ssn));
+
+--13
+DELETE FROM Trip WHERE id = 201;
+-- Cannot delete or update a parent row: a foreign key constraint fails (`HW_6_7`.`Booking`, CONSTRAINT `Booking_ibfk_3` FOREIGN KEY (`trip_id`) REFERENCES `Trip` (`id`))
+--This violation prevents a deletion on a parent entry when it is referenced as a foreign key on an existing child entry. The delete on Trip table is still being references by the Booking table.
+
+--14
+UPDATE Owns SET ssn = 0 WHERE ssn BETWEEN 101 AND 999;
+--Cannot add or update a child row: a foreign key constraint fails (`HW_6_7`.`Owns`, CONSTRAINT `Owns_ibfk_1` FOREIGN KEY (`ssn`) REFERENCES `Traveler` (`ssn`) ON DELETE CASCADE ON UPDATE CASCADE)
+--The restraint makes sure that every child record always references a valid parent record.
+
+--15
+INSERT INTO TravelAgent VALUES ('Jake Taylor', 0, '678-901-2345');
+--CONSTRAINT `TravelAgent.years_experience` failed for `HW_6_7`.`TravelAgent`
+--The attribute-based constraint makes sure the years_experience for TravelAgent is at least 1, ensuring only acceptable data is stored.
+
+--16
+UPDATE Passport SET expirationDate = '2018-12-01' WHERE passport_number = 3001;
+--CONSTRAINT `Passport.expirationDate` failed for `HW_6_7`.`Passport`
+--The constraint makes sure the end date is after the start date, ensuring the data is valid.
+
+--17
+INSERT INTO Trip VALUES (206, 'Paris', 'Berlin', '2023-12-10', '2023-12-01');
+--CONSTRAINT `CONSTRAINT_1` failed for `HW_6_7`.`Trip`
+--The constraint makes sure the end date is after the start date so that the date ranges are valid and logical.
+
+--18
+UPDATE Traveler SET ssn = 106 WHERE ssn = 102;
+--Every table that references Traveler as a foreign key has a cascade update also changing the ssn to 106 in the Booking, Owns, and GoesOn table.
+
+--19
+DELETE FROM TravelAgent WHERE name = 'Emily Clark';
+--The table Booking references TravelAgent as  foreign key and has a cascading delete, meaning "Emily Clark" is also deleted from the Booking table.
+
+--20
+INSERT INTO Traveler VALUES (NULL, 107, '2001-05-10');
+--Column 'name' cannot be null
+--The name field is important to not be null because it is used to reference travelers when queried.
+
+--21
+DELETE FROM Traveler WHERE ssn = 103;
+--The trigger correctly logs the name and ssn to the DeletedTravelerLog when an entry is deleted from Traveler.
+
+--22
+INSERT INTO GoesOn VALUES (104, 205);
+--The trigger updates the trip count based on each ssn when a new entry is added to GoesOn, allowing the database to track the total number of trips associated with each ssn.

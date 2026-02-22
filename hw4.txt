@@ -1,0 +1,64 @@
+--1
+SELECT DISTINCT agent
+FROM Booking, (SELECT ssn FROM Traveler WHERE dob LIKE "1985-06-12")T
+WHERE Booking.traveler_ssn = T.ssn;
+
+--2
+SELECT dob
+FROM Traveler
+JOIN Owns ON Traveler.ssn = Owns.ssn
+WHERE Owns.passport_number IN 
+(SELECT passport_number FROM Passport WHERE expiration_date < '2027-01-01');
+
+--3
+SELECT name
+FROM TravelAgent
+WHERE years_experience > ANY(SELECT years_experience FROM TravelAgent WHERE name LIKE "John%");
+
+--4
+SELECT ssn
+FROM Traveler
+INTERSECT
+SELECT ssn
+FROM Owns
+INTERSECT
+SELECT ssn
+FROM GoesOn
+GROUP BY ssn
+HAVING COUNT(ssn) > 1;
+
+--5
+SELECT DISTINCT B.agent, Trip.start_location, Trip.end_location
+FROM Trip
+NATURAL JOIN(SELECT agent, trip_id AS id FROM Booking) AS B;
+
+--6
+SELECT name
+FROM TravelAgent
+WHERE years_experience < ANY(SELECT years_experience FROM TravelAgent WHERE years_experience > 10);
+
+--7
+SELECT Trip.*
+FROM Trip
+JOIN GoesOn ON Trip.id = GoesOn.id
+JOIN Owns ON Owns.ssn = GoesOn.ssn
+JOIN Passport ON Passport.passport_number = Owns.passport_number
+WHERE Trip.end_date > Passport.expiration_date;
+
+--8
+SELECT agent, COUNT(trip_id)
+FROM Booking
+GROUP BY agent
+HAVING COUNT(trip_id) > 1;
+
+--9
+SELECT name
+FROM Traveler
+WHERE ssn NOT IN (SELECT ssn FROM GoesOn);
+
+--10
+SELECT Trip.*
+FROM Trip
+JOIN Booking ON Booking.trip_id = Trip.id
+JOIN TravelAgent ON TravelAgent.name = Booking.agent
+WHERE TravelAgent.years_experience < 5;
